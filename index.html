@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="heritage" data-mode="light" data-scale="medium">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#B71C1C" />
+  <title>Pasupati Panchanga · पशुपति पञ्चाङ्ग</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Serif+Devanagari:wght@600;700&family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Sticky Top App Bar & Favorite City Selector -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="header-top-row">
+        <div class="brand-wrap">
+          <div class="brand-emblem" aria-hidden="true">ॐ</div>
+          <div class="brand-titles">
+            <h1 class="brand-title" id="app-title">Pasupati Panchanga</h1>
+            <div class="brand-subtitle" id="app-subtitle">Drik Ganita · Vikram Samvat 2000–2100 BS</div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="pill-btn" id="btn-script-toggle" title="Switch Script (Bilingual / नेपाली / English)" aria-label="Switch Script">En / ने</button>
+          <button type="button" class="pill-btn" id="btn-clock-toggle" title="Toggle 12h / 24h Clock" aria-label="Toggle Clock Format">12h</button>
+          <button type="button" class="icon-btn" id="btn-open-settings" title="Settings & Themes" aria-label="Open Settings">⚙️</button>
+        </div>
+      </div>
+
+      <nav class="city-strip-row" id="city-strip" aria-label="Favorite Cities"></nav>
+    </div>
+  </header>
+
+  <!-- Responsive Single-Page Workspace -->
+  <main class="app-main">
+    <div class="workspace-grid">
+      <!-- Left Pane: Always visible on Desktop; Active on Mobile 'Today' tab -->
+      <section class="pane-left" id="pane-left" aria-label="Daily Panchanga">
+        <div class="stack" id="today-container"></div>
+      </section>
+
+      <!-- Right Pane: Sticky interactive workspace on Desktop; Active on Mobile for Calendar/Subha Sait/Festivals/Converter -->
+      <section class="pane-right" id="pane-right" aria-label="Calendar, Subha Sait, Festivals & Converter">
+        <div class="pane-right-tabs" role="tablist" aria-label="Workspace Tools">
+          <button type="button" class="desktop-tab-btn active" data-tool="calendar" role="tab" aria-selected="true">📅 Calendar</button>
+          <button type="button" class="desktop-tab-btn" data-tool="subhasait" role="tab" aria-selected="false">✨ Subha Sait</button>
+          <button type="button" class="desktop-tab-btn" data-tool="festivals" role="tab" aria-selected="false">🪔 Festivals</button>
+          <button type="button" class="desktop-tab-btn" data-tool="converter" role="tab" aria-selected="false">🔄 Converter</button>
+        </div>
+        <div class="stack" id="tool-container"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="app-footer">
+    Pasupati Panchanga · Drik Ganita Astronomical Engine (Lahiri Chitrapaksha Ayanamsa · 2000–2100 BS) · APP developed by Pradip Pant using aistudio.
+  </footer>
+
+  <!-- Mobile Bottom Navigation Bar (hidden on desktop >= 1080px) -->
+  <nav class="mobile-bottom-nav" id="mobile-nav" aria-label="Main Navigation">
+    <button type="button" class="nav-item active" data-mobile-tab="today">
+      <span class="nav-ico" aria-hidden="true">☀️</span>
+      <span>Today</span>
+    </button>
+    <button type="button" class="nav-item" data-mobile-tab="calendar">
+      <span class="nav-ico" aria-hidden="true">📅</span>
+      <span>Calendar</span>
+    </button>
+    <button type="button" class="nav-item" data-mobile-tab="subhasait">
+      <span class="nav-ico" aria-hidden="true">✨</span>
+      <span>Subha Sait</span>
+    </button>
+    <button type="button" class="nav-item" data-mobile-tab="festivals">
+      <span class="nav-ico" aria-hidden="true">🪔</span>
+      <span>Festivals</span>
+    </button>
+    <button type="button" class="nav-item" data-mobile-tab="converter">
+      <span class="nav-ico" aria-hidden="true">🔄</span>
+      <span>Convert</span>
+    </button>
+  </nav>
+
+  <!-- Reusable Modal Overlay Container -->
+  <div class="modal-backdrop" id="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-dialog" id="modal-dialog">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-title">Modal</h2>
+        <button type="button" class="icon-btn" id="modal-close-btn" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer" id="modal-footer"></div>
+    </div>
+  </div>
+
+  <script src="astronomy.js"></script>
+  <script src="cities.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
