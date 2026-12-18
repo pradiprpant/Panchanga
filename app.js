@@ -93,15 +93,17 @@
     festivalsYear: 2083,
     festivalCategory: 'ALL',
     festivalQuery: '',
-    subhaSaitPeriod: 'both', // 'both' | 'day' | 'night'
-    desktopTool: 'calendar', // 'calendar' | 'subhasait' | 'festivals' | 'converter'
-    mobileTab: 'today',      // 'today' | 'calendar' | 'subhasait' | 'festivals' | 'converter'
+    choghadyaPeriod: 'day',  // 'day' | 'night' | 'all'
+    shubhGuidePeriod: 'day', // 'day' | 'night' | 'all'
+    desktopTool: 'calendar', // 'calendar' | 'festivals' | 'converter'
+    mobileTab: 'today',      // 'today' | 'calendar' | 'festivals' | 'converter'
     converterMode: 'bsToAd', // 'bsToAd' | 'adToBs'
     converterBs: { year: 2083, month: 1, day: 1 },
     converterAd: { year: 2026, month: 4, day: 14 },
     weather: null,
     weatherLoading: false,
     activeModal: null,
+    activeModalDayBs: null,
     cityPickerTarget: 'ACTIVE_OR_CUSTOM', // 'ACTIVE_OR_CUSTOM' | 'DEFAULT_SLOT_2' | 'DEFAULT_SLOT_3'
     citySearchQuery: '',
     citySearchResults: Cities.WorldCityCatalog.searchOffline('', 25),
@@ -494,7 +496,7 @@
             <h3 class="section-title">⏱️ ${sm === 'nepali' ? 'दैनिक मुहूर्त तथा काल' : 'Daily Timings & Muhurta'}</h3>
             <div class="section-sub">Local ${esc(snap.city.englishName)} solar windows</div>
           </div>
-          <button type="button" class="pill-btn soft" data-action="jump-subhasait">Full Subha Sait →</button>
+          <span class="badge badge-info">${snap.muhurtas.length} Windows</span>
         </div>
         <div class="muhurta-grid">
           ${snap.muhurtas.map(m => {
@@ -511,6 +513,227 @@
               </div>
             `;
           }).join('')}
+        </div>
+      </section>
+    `;
+
+    // 3.2. Choghadya Card (between Daily Timings & Muhurta and Daily Shubh-Ashubh Timing Guide)
+    const chogReport = repo.getDailySubhaSait(snap.bsDate, snap.city);
+    const bestChog = DrikGanitaEngine.selectBestDaytimeSubhaSait(chogReport.dayChoghadiyas);
+    const chogPeriod = state.choghadyaPeriod || 'day';
+
+    const renderChogCardList = (windows) => windows.map(w => {
+      const activeNow = isToday && nowMs >= w.startEpochMillis && nowMs < w.endEpochMillis;
+      const range = `${formatCityTime(w.startEpochMillis, snap.city, cf)} – ${formatCityTime(w.endEpochMillis, snap.city, cf)}`;
+      return `
+        <div class="sait-card ${w.isAuspicious ? 'auspicious' : 'unauspicious'} ${activeNow ? 'active-now' : ''}">
+          <div class="sait-row-top">
+            <span class="sait-name">
+              ${w.isAuspicious ? '✓' : '✕'} ${esc(formatBilingual(w.type.title, sm))}
+              <span style="font-weight:500;font-size:0.78rem;">(${esc(primaryText(w.type.qualityLabel, sm))} · ${esc(primaryText(w.type.ruler, sm))})</span>
+            </span>
+            <span class="sait-time">${activeNow ? '<span class="badge badge-holiday" style="margin-right:6px;">NOW</span>' : ''}${esc(range)}</span>
+          </div>
+          <div class="sait-desc">${esc(primaryText(w.type.guidance, sm))}</div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px;">
+            <span class="badge ${w.isAuspicious ? 'badge-auspicious' : 'badge-inauspicious'}">${w.isAuspicious ? (sm === 'nepali' ? 'शुभ' : 'Auspicious') : (sm === 'nepali' ? 'अशुभ' : 'Inauspicious')}</span>
+            ${w.hasBhadra ? `<span class="sait-warn">⚠️ Bhadra Active</span>` : ''}
+            ${w.overlappingInauspicious.length > 0 ? `<span class="sait-warn">⚠️ Overlaps: ${esc(w.overlappingInauspicious.join(', '))}</span>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    html += `
+      <section class="card choghadya-card" style="border-left: 4px solid var(--primary);">
+        <div class="shubh-header-row">
+          <div>
+            <h3 class="section-title">✨ ${sm === 'nepali' ? 'चौघडिया' : 'Choghadya'}</h3>
+            <div class="section-sub">${sm === 'nepali' ? 'दिन र रातका १६ चौघडिया मुहूर्त' : '16 Day & Night Planetary Muhurtas'} · ${esc(snap.city.englishName)}</div>
+          </div>
+          <div class="shubh-pills-row" role="tablist" aria-label="Choghadya Period">
+            <button type="button" class="shubh-pill-btn ${chogPeriod === 'day' ? 'active' : ''}" data-chog-period="day">☀️ ${sm === 'nepali' ? 'दिन (८)' : 'Day (8)'}</button>
+            <button type="button" class="shubh-pill-btn ${chogPeriod === 'night' ? 'active' : ''}" data-chog-period="night">🌙 ${sm === 'nepali' ? 'रात (८)' : 'Night (8)'}</button>
+            <button type="button" class="shubh-pill-btn ${chogPeriod === 'all' ? 'active' : ''}" data-chog-period="all">🌐 ${sm === 'nepali' ? 'सबै (१६)' : 'All (16)'}</button>
+          </div>
+        </div>
+
+        ${bestChog ? `
+          <div class="sait-best-banner" style="margin-top:12px;">
+            <span class="sait-best-title">🌟 ${sm === 'nepali' ? 'सर्वोत्तम दिनको शुभ साइत' : 'Best Daytime Subha Sait'}</span>
+            <span class="sait-best-main">
+              ${esc(formatBilingual(bestChog.type.title, sm))} · ${esc(formatCityTime(bestChog.startEpochMillis, snap.city, cf))} – ${esc(formatCityTime(bestChog.endEpochMillis, snap.city, cf))}
+            </span>
+            <span class="sait-desc">${esc(primaryText(bestChog.type.guidance, sm))}</span>
+            ${bestChog.overlappingInauspicious.length > 0
+              ? `<span class="sait-warn">⚠️ Note: overlaps ${esc(bestChog.overlappingInauspicious.join(', '))}</span>`
+              : ''}
+          </div>
+        ` : ''}
+
+        ${chogReport.specialPanchangaYoga ? `
+          <div class="sait-alert yoga" style="margin-top:10px;">✨ ${sm === 'nepali' ? 'विशेष शुभ योग' : 'Special Auspicious Yoga'}: <strong>${esc(formatBilingual(chogReport.specialPanchangaYoga, sm))}</strong></div>
+        ` : ''}
+
+        ${chogReport.bhadraKaranaActive ? `
+          <div class="sait-alert bhadra" style="margin-top:10px;">⚠️ ${sm === 'nepali' ? 'यस दिन भद्रा (विष्टि करण) परेको छ — सतर्क रहनुहोला।' : 'Bhadra (Vishti Karana) occurs on this day — caution advised.'}</div>
+        ` : ''}
+
+        <div class="stack" style="gap:8px;margin-top:12px;">
+          ${(chogPeriod === 'all' || chogPeriod === 'day') ? `
+            <div class="section-sub" style="font-weight:700;display:flex;justify-content:space-between;align-items:center;padding:4px 0;">
+              <span>☀️ ${sm === 'nepali' ? 'दिवा चौघडिया (दिन)' : 'Daytime Choghadiya'}</span>
+              <span>${esc(formatCityTime(snap.sunriseEpochMillis, snap.city, cf))} → ${esc(formatCityTime(snap.sunsetEpochMillis, snap.city, cf))}</span>
+            </div>
+            ${renderChogCardList(chogReport.dayChoghadiyas)}
+          ` : ''}
+
+          ${(chogPeriod === 'all' || chogPeriod === 'night') ? `
+            <div class="section-sub" style="font-weight:700;display:flex;justify-content:space-between;align-items:center;padding:4px 0;margin-top:6px;">
+              <span>🌙 ${sm === 'nepali' ? 'रात्रि चौघडिया (रात)' : 'Nighttime Choghadiya'}</span>
+              <span>${esc(formatCityTime(snap.sunsetEpochMillis, snap.city, cf))} → ${esc(formatCityTime(chogReport.nextSunriseEpochMillis, snap.city, cf))}</span>
+            </div>
+            ${renderChogCardList(chogReport.nightChoghadiyas)}
+          ` : ''}
+        </div>
+      </section>
+    `;
+
+    // 3.5. Daily Shubh-Ashubh Timing Guide (between Daily Timing & Muhurta and Location Comparison)
+    const shubhGuide = repo.getDailyShubhAshubhGuide(snap.bsDate, snap.city);
+    const activePeriod = state.shubhGuidePeriod || 'day';
+    const activeIntervals = activePeriod === 'night'
+      ? shubhGuide.nightIntervals
+      : activePeriod === 'all'
+        ? shubhGuide.allIntervals
+        : shubhGuide.dayIntervals;
+
+    const excellentCount = activePeriod === 'night'
+      ? shubhGuide.counts.nightExcellent
+      : activePeriod === 'all'
+        ? shubhGuide.counts.excellent
+        : shubhGuide.counts.dayExcellent;
+
+    const conflictingCount = activePeriod === 'night'
+      ? shubhGuide.counts.nightConflicting
+      : activePeriod === 'all'
+        ? shubhGuide.counts.conflicting
+        : shubhGuide.counts.dayConflicting;
+
+    const goodCount = activePeriod === 'night'
+      ? shubhGuide.counts.nightGood
+      : activePeriod === 'all'
+        ? shubhGuide.counts.good
+        : shubhGuide.counts.dayGood;
+
+    const avoidCount = activePeriod === 'night'
+      ? shubhGuide.counts.nightAvoid
+      : activePeriod === 'all'
+        ? shubhGuide.counts.avoid
+        : shubhGuide.counts.dayAvoid;
+
+    const periodSubText = activePeriod === 'night'
+      ? (sm === 'nepali' ? 'सूर्यास्तदेखि भोलिको सूर्योदयसम्म' : 'Sunset to next Sunrise')
+      : activePeriod === 'all'
+        ? (sm === 'nepali' ? 'सूर्योदयदेखि भोलिको सूर्योदयसम्म (२४ घण्टा)' : 'Full 24-hour cycle')
+        : (sm === 'nepali' ? 'सूर्योदयदेखि सूर्यास्तसम्म' : 'Sunrise to Sunset');
+
+    html += `
+      <section class="card shubh-guide-card">
+        <div class="shubh-header-row">
+          <div>
+            <h3 class="section-title">⚖️ ${sm === 'nepali' ? 'दैनिक शुभ-अशुभ समय निर्देशिका' : 'Daily Shubh-Ashubh Timing Guide'}</h3>
+            <div class="section-sub">${esc(periodSubText)} · Combined Drik Muhurta &amp; Choghadiya</div>
+          </div>
+          <div class="shubh-pills-row" role="tablist" aria-label="Timing Guide Period">
+            <button type="button" class="shubh-pill-btn ${activePeriod === 'day' ? 'active' : ''}" data-shubh-period="day">☀️ ${sm === 'nepali' ? 'दिन' : 'Daytime'}</button>
+            <button type="button" class="shubh-pill-btn ${activePeriod === 'night' ? 'active' : ''}" data-shubh-period="night">🌙 ${sm === 'nepali' ? 'रात' : 'Nighttime'}</button>
+            <button type="button" class="shubh-pill-btn ${activePeriod === 'all' ? 'active' : ''}" data-shubh-period="all">🌐 ${sm === 'nepali' ? '२४ घ' : '24h'}</button>
+          </div>
+        </div>
+
+        <div class="shubh-counters-grid">
+          <div class="shubh-counter-box">
+            <span class="shubh-counter-label">${sm === 'nepali' ? 'उत्कृष्ट अवधि' : 'Excellent periods'}</span>
+            <span class="shubh-counter-value excellent">${formatNum(excellentCount, sm)}</span>
+          </div>
+          <div class="shubh-counter-box">
+            <span class="shubh-counter-label">${sm === 'nepali' ? 'शुभ अवधि' : 'Good periods'}</span>
+            <span class="shubh-counter-value good">${formatNum(goodCount, sm)}</span>
+          </div>
+          <div class="shubh-counter-box">
+            <span class="shubh-counter-label">${sm === 'nepali' ? 'द्वन्द्व / मिश्रित अवधि' : 'Conflicting periods'}</span>
+            <span class="shubh-counter-value conflict">${formatNum(conflictingCount, sm)}</span>
+          </div>
+          <div class="shubh-counter-box">
+            <span class="shubh-counter-label">${sm === 'nepali' ? 'त्याज्य / अशुभ अवधि' : 'Avoid periods'}</span>
+            <span class="shubh-counter-value avoid">${formatNum(avoidCount, sm)}</span>
+          </div>
+        </div>
+
+        <div class="shubh-overview-box">
+          <div class="shubh-section-subtitle">${sm === 'nepali' ? 'दैनिक समय अवलोकन' : 'Daily timing overview'}</div>
+          <div class="shubh-timeline-container">
+            <div class="shubh-timeline-bar" role="img" aria-label="Timeline overview">
+              ${activeIntervals.map(inv => {
+                const segClass = inv.category.id === 'EXCELLENT' ? 'seg-excellent'
+                  : inv.category.id === 'GOOD' ? 'seg-good'
+                    : inv.category.id === 'CONFLICTING' ? 'seg-conflict'
+                      : inv.category.id === 'AVOID' ? 'seg-avoid' : 'seg-neutral';
+                const timeStr = `${formatCityTime(inv.startEpochMillis, snap.city, cf, false)} – ${formatCityTime(inv.endEpochMillis, snap.city, cf, false)}`;
+                const chogStr = formatBilingual(inv.choghadiya.type.title, sm);
+                const muhStr = inv.muhurtaLabel.english === '—' ? '' : ` + ${formatBilingual(inv.muhurtaLabel, sm)}`;
+                const catStr = formatBilingual(inv.category.label, sm);
+                const tip = `${timeStr} | ${chogStr}${muhStr} → ${catStr}`;
+                return `<div class="shubh-timeline-seg ${segClass}" style="flex:${inv.durationMillis};" title="${esc(tip)}"></div>`;
+              }).join('')}
+            </div>
+            <div class="shubh-legend-row">
+              <span class="shubh-legend-item"><span class="shubh-legend-dot good"></span>${sm === 'nepali' ? 'शुभ / उत्कृष्ट' : 'Good / Excellent'}</span>
+              <span class="shubh-legend-item"><span class="shubh-legend-dot avoid"></span>${sm === 'nepali' ? 'त्याज्य (अशुभ)' : 'Avoid'}</span>
+              <span class="shubh-legend-item"><span class="shubh-legend-dot conflict"></span>${sm === 'nepali' ? 'द्वन्द्व (मिश्रित)' : 'Conflict'}</span>
+              ${activeIntervals.some(i => i.category.id === 'NEUTRAL') ? `<span class="shubh-legend-item"><span class="shubh-legend-dot neutral"></span>${sm === 'nepali' ? 'सामान्य' : 'Neutral'}</span>` : ''}
+            </div>
+          </div>
+        </div>
+
+        <div class="shubh-overview-box" style="margin-bottom:0;">
+          <div class="shubh-section-subtitle">${sm === 'nepali' ? 'एकीकृत समय तालिका' : 'Consolidated timing table'}</div>
+          <div class="shubh-table-wrapper">
+            <table class="shubh-table">
+              <thead>
+                <tr>
+                  <th>${sm === 'nepali' ? 'समय' : 'Time'}</th>
+                  <th>${sm === 'nepali' ? 'चौघडिया' : 'Choghadiya'}</th>
+                  <th>${sm === 'nepali' ? 'दैनिक मुहूर्त' : 'Daily Muhurta'}</th>
+                  <th>${sm === 'nepali' ? 'संयुक्त परिणाम' : 'Combined Assessment'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${activeIntervals.map(inv => {
+                  const isCurrent = isToday && nowMs >= inv.startEpochMillis && nowMs < inv.endEpochMillis;
+                  const timeRangeStr = `${formatCityTime(inv.startEpochMillis, snap.city, cf, false)} – ${formatCityTime(inv.endEpochMillis, snap.city, cf, false)}`;
+                  const chogName = formatBilingual(inv.choghadiya.type.title, sm);
+                  const muhName = inv.muhurtaLabel.english === '—' ? '—' : formatBilingual(inv.muhurtaLabel, sm);
+                  const resName = formatBilingual(inv.category.label, sm);
+                  const badgeCls = inv.category.badgeClass || 'badge-neutral';
+                  return `
+                    <tr class="${isCurrent ? 'active-now' : ''}">
+                      <td class="shubh-time-cell">
+                        ${esc(timeRangeStr)}
+                        ${isCurrent ? `<span class="badge badge-holiday" style="margin-left:6px;font-size:0.65rem;">NOW</span>` : ''}
+                      </td>
+                      <td class="shubh-chog-cell">${esc(chogName)}</td>
+                      <td class="shubh-muhurta-cell">${esc(muhName)}</td>
+                      <td>
+                        <span class="shubh-result-badge ${badgeCls}">${esc(resName)}</span>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
     `;
@@ -657,18 +880,31 @@
     const refreshBtn = container.querySelector('[data-action="refresh-weather"]');
     if (refreshBtn) refreshBtn.addEventListener('click', () => refreshWeather(true));
 
-    const saitBtn = container.querySelector('[data-action="jump-subhasait"]');
-    if (saitBtn) {
-      saitBtn.addEventListener('click', () => {
-        closeModal();
-        switchTool('subhasait');
-      });
-    }
     container.querySelectorAll('[data-switch-city]').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-switch-city');
         const found = getFavorites().find(c => c.id === id);
         if (found) selectCity(found);
+      });
+    });
+
+    container.querySelectorAll('[data-chog-period]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.choghadyaPeriod = btn.getAttribute('data-chog-period');
+        renderTodayPane();
+        if (state.activeModal === 'day-detail') {
+          openMobileDayDetailModal(state.activeModalDayBs || state.selectedBsDate);
+        }
+      });
+    });
+
+    container.querySelectorAll('[data-shubh-period]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.shubhGuidePeriod = btn.getAttribute('data-shubh-period');
+        renderTodayPane();
+        if (state.activeModal === 'day-detail') {
+          openMobileDayDetailModal(state.activeModalDayBs || state.selectedBsDate);
+        }
       });
     });
   }
@@ -854,123 +1090,7 @@
     });
   }
 
-  // ---------------------------------------------------------------------------
-  // Render Right Pane Tool: Subha Sait (Choghadiya)
-  // ---------------------------------------------------------------------------
 
-  function renderSubhaSaitTool(container) {
-    const sm = prefs.scriptMode;
-    const cf = prefs.clockFormat;
-    const report = repo.getDailySubhaSait(state.selectedBsDate, state.activeCity);
-    const snap = report.snapshot;
-    const best = DrikGanitaEngine.selectBestDaytimeSubhaSait(report.dayChoghadiyas);
-    const nowMs = Date.now();
-    const todayBs = VikramSamvatCalendar.todayBs(state.activeCity, nowMs);
-    const isToday = sameBs(state.selectedBsDate, todayBs);
-
-    const renderWindowList = (windows) => windows.map(w => {
-      const activeNow = isToday && nowMs >= w.startEpochMillis && nowMs < w.endEpochMillis;
-      const range = `${formatCityTime(w.startEpochMillis, snap.city, cf)} – ${formatCityTime(w.endEpochMillis, snap.city, cf)}`;
-      return `
-        <div class="sait-card ${w.isAuspicious ? 'auspicious' : 'unauspicious'} ${activeNow ? 'active-now' : ''}">
-          <div class="sait-row-top">
-            <span class="sait-name">
-              ${w.isAuspicious ? '✓' : '✕'} ${esc(formatBilingual(w.type.title, sm))}
-              <span style="font-weight:500;font-size:0.78rem;">(${esc(primaryText(w.type.qualityLabel, sm))} · ${esc(primaryText(w.type.ruler, sm))})</span>
-            </span>
-            <span class="sait-time">${activeNow ? '<span class="badge badge-holiday" style="margin-right:6px;">NOW</span>' : ''}${esc(range)}</span>
-          </div>
-          <div class="sait-desc">${esc(primaryText(w.type.guidance, sm))}</div>
-          ${w.overlappingInauspicious.length > 0
-            ? `<div class="sait-warn">⚠️ Overlaps: ${esc(w.overlappingInauspicious.join(', '))}</div>`
-            : ''}
-        </div>
-      `;
-    }).join('');
-
-    container.innerHTML = `
-      <section class="card">
-        <div class="section-header">
-          <div>
-            <h3 class="section-title">✨ ${sm === 'nepali' ? 'दैनिक शुभ साइत (चौघडिया)' : 'Daily Subha Sait (Choghadiya)'}</h3>
-            <div class="section-sub">${esc(formatBsTitle(snap.bsDate, sm))} · ${esc(BsCalendarNames.formatAdMedium(snap.localAdDate))} · ${esc(cityShortChip(snap.city, sm))}</div>
-          </div>
-        </div>
-
-        <div class="date-nav-bar" style="margin-bottom:12px;">
-          <button type="button" class="pill-btn" data-date-step="-1">◀ Prev</button>
-          <div class="date-nav-center">
-            <button type="button" class="pill-btn ${isToday ? 'primary' : 'soft'}" data-action="go-today">Today</button>
-            <button type="button" class="pill-btn" data-action="open-any-date">📅 Any Date</button>
-          </div>
-          <button type="button" class="pill-btn" data-date-step="1">Next ▶</button>
-        </div>
-
-        <div class="stack" style="gap:10px;">
-          ${best ? `
-            <div class="sait-best-banner">
-              <span class="sait-best-title">🌟 Best Daytime Subha Sait</span>
-              <span class="sait-best-main">
-                ${esc(formatBilingual(best.type.title, sm))} · ${esc(formatCityTime(best.startEpochMillis, snap.city, cf))} – ${esc(formatCityTime(best.endEpochMillis, snap.city, cf))}
-              </span>
-              <span class="sait-desc">${esc(primaryText(best.type.guidance, sm))}</span>
-              ${best.overlappingInauspicious.length > 0
-                ? `<span class="sait-warn">⚠️ Note: overlaps ${esc(best.overlappingInauspicious.join(', '))}</span>`
-                : ''}
-            </div>
-          ` : ''}
-
-          ${report.specialPanchangaYoga ? `
-            <div class="sait-alert yoga">✨ Special Auspicious Yoga: <strong>${esc(formatBilingual(report.specialPanchangaYoga, sm))}</strong></div>
-          ` : ''}
-
-          ${report.bhadraKaranaActive ? `
-            <div class="sait-alert bhadra">⚠️ Bhadra (Vishti Karana) occurs on this day — marked on affected windows below.</div>
-          ` : ''}
-
-          <div class="segmented" role="tablist">
-            <button type="button" class="seg-btn ${state.subhaSaitPeriod === 'both' ? 'active' : ''}" data-sait-period="both">All 16</button>
-            <button type="button" class="seg-btn ${state.subhaSaitPeriod === 'day' ? 'active' : ''}" data-sait-period="day">☀️ Day (8)</button>
-            <button type="button" class="seg-btn ${state.subhaSaitPeriod === 'night' ? 'active' : ''}" data-sait-period="night">🌙 Night (8)</button>
-          </div>
-        </div>
-      </section>
-
-      ${(state.subhaSaitPeriod === 'both' || state.subhaSaitPeriod === 'day') ? `
-        <section class="card">
-          <div class="section-header">
-            <h4 class="section-title">☀️ Daytime Choghadiya</h4>
-            <span class="section-sub">${esc(formatCityTime(snap.sunriseEpochMillis, snap.city, cf))} → ${esc(formatCityTime(snap.sunsetEpochMillis, snap.city, cf))}</span>
-          </div>
-          <div class="stack" style="gap:8px;">${renderWindowList(report.dayChoghadiyas)}</div>
-        </section>
-      ` : ''}
-
-      ${(state.subhaSaitPeriod === 'both' || state.subhaSaitPeriod === 'night') ? `
-        <section class="card">
-          <div class="section-header">
-            <h4 class="section-title">🌙 Nighttime Choghadiya</h4>
-            <span class="section-sub">${esc(formatCityTime(snap.sunsetEpochMillis, snap.city, cf))} → ${esc(formatCityTime(report.nextSunriseEpochMillis, snap.city, cf))}</span>
-          </div>
-          <div class="stack" style="gap:8px;">${renderWindowList(report.nightChoghadiyas)}</div>
-        </section>
-      ` : ''}
-    `;
-
-    container.querySelectorAll('[data-date-step]').forEach(btn => {
-      btn.addEventListener('click', () => stepSelectedDate(parseInt(btn.getAttribute('data-date-step'), 10)));
-    });
-    const tBtn = container.querySelector('[data-action="go-today"]');
-    if (tBtn) tBtn.addEventListener('click', goToToday);
-    const aBtn = container.querySelector('[data-action="open-any-date"]');
-    if (aBtn) aBtn.addEventListener('click', openAnyDateModal);
-    container.querySelectorAll('[data-sait-period]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.subhaSaitPeriod = btn.getAttribute('data-sait-period');
-        renderToolPane();
-      });
-    });
-  }
 
   // ---------------------------------------------------------------------------
   // Render Right Pane Tool: Festivals
@@ -1245,10 +1365,14 @@
       const mEl = document.getElementById('conv-bs-m');
       const dEl = document.getElementById('conv-bs-d');
       const sync = () => {
+        const yVal = parseInt(yEl.value, 10);
+        const mVal = parseInt(mEl.value, 10);
+        const dVal = parseInt(dEl.value, 10);
+        if (!Number.isInteger(yVal) || !Number.isInteger(mVal) || !Number.isInteger(dVal)) return;
         state.converterBs = {
-          year: parseInt(yEl.value, 10),
-          month: parseInt(mEl.value, 10),
-          day: parseInt(dEl.value, 10)
+          year: Math.min(2100, Math.max(2000, yVal)),
+          month: Math.min(12, Math.max(1, mVal)),
+          day: Math.min(32, Math.max(1, dVal))
         };
         renderToolPane();
       };
@@ -1260,10 +1384,14 @@
       const mEl = document.getElementById('conv-ad-m');
       const dEl = document.getElementById('conv-ad-d');
       const sync = () => {
+        const yVal = parseInt(yEl.value, 10);
+        const mVal = parseInt(mEl.value, 10);
+        const dVal = parseInt(dEl.value, 10);
+        if (!Number.isInteger(yVal) || !Number.isInteger(mVal) || !Number.isInteger(dVal)) return;
         state.converterAd = {
-          year: parseInt(yEl.value, 10),
-          month: parseInt(mEl.value, 10),
-          day: parseInt(dEl.value, 10)
+          year: Math.min(2044, Math.max(1943, yVal)),
+          month: Math.min(12, Math.max(1, mVal)),
+          day: Math.min(31, Math.max(1, dVal))
         };
         renderToolPane();
       };
@@ -1311,7 +1439,6 @@
     });
 
     if (state.desktopTool === 'calendar') renderCalendarTool(container);
-    else if (state.desktopTool === 'subhasait') renderSubhaSaitTool(container);
     else if (state.desktopTool === 'festivals') renderFestivalsTool(container);
     else renderConverterTool(container);
   }
@@ -1415,6 +1542,7 @@
 
   function closeModal() {
     state.activeModal = null;
+    state.activeModalDayBs = null;
     backdrop.classList.remove('open');
   }
 
@@ -1428,6 +1556,7 @@
 
   // 1. Mobile Calendar Day Detail Modal
   function openMobileDayDetailModal(bs) {
+    state.activeModalDayBs = bs;
     const snap = repo.getPrimaryDaySnapshot(bs, state.activeCity);
     openModal(
       'day-detail',
@@ -1704,28 +1833,30 @@
         </div>
 
         ${isSearch ? `
-          <input type="search" class="input" id="input-cp-search" placeholder="Search any city worldwide (offline + online)…" value="${esc(state.citySearchQuery)}" />
-          <div class="section-sub">${state.citySearchLoading ? 'Searching worldwide…' : `${state.citySearchResults.length} cities found`}</div>
-          <div class="stack" style="gap:6px;">
-            ${state.citySearchResults.map((c, idx) => {
-              const isPinned = favs.some(f => f.id === c.id);
-              const blocked = isSlotEdit && (c.id === Cities.KATHMANDU.id || (state.cityPickerTarget === 'DEFAULT_SLOT_3' && c.id === prefs.defaultSlot2.id));
-              return `
-                <div class="city-result-item">
-                  <button type="button" style="flex:1;text-align:left;" data-cp-pick="${idx}" ${blocked ? 'disabled' : ''}>
-                    <div style="font-weight:700;font-size:0.9rem;">${esc(c.englishName)}${c.nepaliName && c.nepaliName !== c.englishName ? ` · ${esc(c.nepaliName)}` : ''}</div>
-                    <div class="section-sub">${esc(c.regionLabel)} · ${esc(Cities.formatCoordinates(c))}</div>
-                  </button>
-                  ${!isSlotEdit ? (
-                    isPinned
-                      ? `<span class="badge badge-auspicious">Saved</span>`
-                      : customCount < Cities.MAX_CUSTOM_FAVORITES
-                        ? `<button type="button" class="pill-btn soft" data-cp-pin="${idx}">+ Save</button>`
-                        : ''
-                  ) : ''}
-                </div>
-              `;
-            }).join('')}
+          <input type="search" class="input" id="input-cp-search" placeholder="Search any city worldwide (offline + online)…" value="${esc(state.citySearchQuery)}" autocomplete="off" />
+          <div id="cp-results-panel">
+            <div class="section-sub">${state.citySearchLoading ? 'Searching worldwide…' : `${state.citySearchResults.length} cities found`}</div>
+            <div class="stack" style="gap:6px;">
+              ${state.citySearchResults.map((c, idx) => {
+                const isPinned = favs.some(f => f.id === c.id);
+                const blocked = isSlotEdit && (c.id === Cities.KATHMANDU.id || (state.cityPickerTarget === 'DEFAULT_SLOT_3' && c.id === prefs.defaultSlot2.id));
+                return `
+                  <div class="city-result-item">
+                    <button type="button" style="flex:1;text-align:left;" data-cp-pick="${idx}" ${blocked ? 'disabled' : ''}>
+                      <div style="font-weight:700;font-size:0.9rem;">${esc(c.englishName)}${c.nepaliName && c.nepaliName !== c.englishName ? ` · ${esc(c.nepaliName)}` : ''}</div>
+                      <div class="section-sub">${esc(c.regionLabel)} · ${esc(Cities.formatCoordinates(c))}</div>
+                    </button>
+                    ${!isSlotEdit ? (
+                      isPinned
+                        ? `<span class="badge badge-auspicious">Saved</span>`
+                        : customCount < Cities.MAX_CUSTOM_FAVORITES
+                          ? `<button type="button" class="pill-btn soft" data-cp-pin="${idx}">+ Save</button>`
+                          : ''
+                    ) : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
           </div>
         ` : `
           <div class="stack" style="gap:10px;">
@@ -1800,6 +1931,53 @@
 
     if (isSearch) {
       const inp = document.getElementById('input-cp-search');
+      const panel = document.getElementById('cp-results-panel');
+
+      const wireResults = () => {
+        if (!panel) return;
+        panel.querySelectorAll('[data-cp-pick]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const c = state.citySearchResults[parseInt(btn.getAttribute('data-cp-pick'), 10)];
+            if (c) applyPickedCity(c, false);
+          });
+        });
+        panel.querySelectorAll('[data-cp-pin]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const c = state.citySearchResults[parseInt(btn.getAttribute('data-cp-pin'), 10)];
+            if (c) applyPickedCity(c, true);
+          });
+        });
+      };
+
+      const renderResultsOnly = () => {
+        if (!panel) return;
+        panel.innerHTML = `
+          <div class="section-sub">${state.citySearchLoading ? 'Searching worldwide…' : `${state.citySearchResults.length} cities found`}</div>
+          <div class="stack" style="gap:6px;">
+            ${state.citySearchResults.map((c, idx) => {
+              const isPinned = favs.some(f => f.id === c.id);
+              const blocked = isSlotEdit && (c.id === Cities.KATHMANDU.id || (state.cityPickerTarget === 'DEFAULT_SLOT_3' && c.id === prefs.defaultSlot2.id));
+              return `
+                <div class="city-result-item">
+                  <button type="button" style="flex:1;text-align:left;" data-cp-pick="${idx}" ${blocked ? 'disabled' : ''}>
+                    <div style="font-weight:700;font-size:0.9rem;">${esc(c.englishName)}${c.nepaliName && c.nepaliName !== c.englishName ? ` · ${esc(c.nepaliName)}` : ''}</div>
+                    <div class="section-sub">${esc(c.regionLabel)} · ${esc(Cities.formatCoordinates(c))}</div>
+                  </button>
+                  ${!isSlotEdit ? (
+                    isPinned
+                      ? `<span class="badge badge-auspicious">Saved</span>`
+                      : customCount < Cities.MAX_CUSTOM_FAVORITES
+                        ? `<button type="button" class="pill-btn soft" data-cp-pin="${idx}">+ Save</button>`
+                        : ''
+                  ) : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+        wireResults();
+      };
+
       if (inp) {
         inp.addEventListener('input', () => {
           state.citySearchQuery = inp.value;
@@ -1808,38 +1986,22 @@
           const qNow = inp.value;
           if (qNow.trim().length >= 2) {
             state.citySearchLoading = true;
+            renderResultsOnly();
             citySearchTimer = setTimeout(async () => {
               const res = await Cities.WorldCitySearchService.searchByName(qNow);
               if (state.activeModal === 'city-picker' && state.citySearchQuery === qNow) {
                 state.citySearchResults = res;
                 state.citySearchLoading = false;
-                const pos = document.getElementById('input-cp-search')?.selectionStart || qNow.length;
-                renderCityPickerModal();
-                const re = document.getElementById('input-cp-search');
-                if (re) { re.focus(); re.setSelectionRange(pos, pos); }
+                renderResultsOnly();
               }
             }, 260);
           } else {
             state.citySearchLoading = false;
+            renderResultsOnly();
           }
-          const pos = inp.selectionStart;
-          renderCityPickerModal();
-          const re = document.getElementById('input-cp-search');
-          if (re) { re.focus(); re.setSelectionRange(pos, pos); }
         });
       }
-      modalBody.querySelectorAll('[data-cp-pick]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const c = state.citySearchResults[parseInt(btn.getAttribute('data-cp-pick'), 10)];
-          if (c) applyPickedCity(c, false);
-        });
-      });
-      modalBody.querySelectorAll('[data-cp-pin]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const c = state.citySearchResults[parseInt(btn.getAttribute('data-cp-pin'), 10)];
-          if (c) applyPickedCity(c, true);
-        });
-      });
+      wireResults();
     } else {
       const nameEl = document.getElementById('coord-name');
       const latEl = document.getElementById('coord-lat');
@@ -1867,16 +2029,15 @@
       });
 
       const tzFilt = document.getElementById('coord-tz-filter');
-      if (tzFilt) {
+      const tzSel = document.getElementById('coord-tz-select');
+      if (tzFilt && tzSel) {
         tzFilt.addEventListener('input', () => {
           state.coordDraft.tzFilter = tzFilt.value;
-          const pos = tzFilt.selectionStart;
-          renderCityPickerModal();
-          const re = document.getElementById('coord-tz-filter');
-          if (re) { re.focus(); re.setSelectionRange(pos, pos); }
+          const q = tzFilt.value.trim().toLowerCase();
+          const list = q ? tzList.filter(t => t.toLowerCase().includes(q)).slice(0, 40) : tzList.slice(0, 40);
+          tzSel.innerHTML = list.map(tz => `<option value="${esc(tz)}" ${state.coordDraft.tz === tz ? 'selected' : ''}>${esc(tz)} (${esc(Cities.WorldCityCatalog.formatUtcOffsetLabel(tz))})</option>`).join('');
         });
       }
-      const tzSel = document.getElementById('coord-tz-select');
       if (tzSel) {
         tzSel.addEventListener('change', () => {
           state.coordDraft.tz = tzSel.value;
@@ -2136,7 +2297,6 @@
     if (minBucket !== lastMinuteBucket) {
       lastMinuteBucket = minBucket;
       renderTodayPane();
-      if (state.desktopTool === 'subhasait') renderToolPane();
     }
   }, 1000);
 

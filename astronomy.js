@@ -366,6 +366,54 @@
     }
   };
 
+  const ShubhAshubhCategory = {
+    EXCELLENT: {
+      id: 'EXCELLENT',
+      label: bText('Excellent', 'उत्कृष्ट'),
+      shortLabel: bText('Excellent', 'उत्कृष्ट'),
+      tone: 'excellent',
+      badgeClass: 'badge-excellent',
+      bgClass: 'shubh-bg-excellent',
+      description: bText('Both systems favorable; highest auspiciousness', 'दुवै प्रणालीबाट अनुकूल र अति शुभ')
+    },
+    GOOD: {
+      id: 'GOOD',
+      label: bText('Good', 'शुभ'),
+      shortLabel: bText('Good', 'शुभ'),
+      tone: 'good',
+      badgeClass: 'badge-good',
+      bgClass: 'shubh-bg-good',
+      description: bText('Favorable period with no significant conflict', 'शुभ समय र कुनै प्रमुख बाधा नरहेको')
+    },
+    CONFLICTING: {
+      id: 'CONFLICTING',
+      label: bText('Conflict', 'द्वन्द्व'),
+      shortLabel: bText('Conflict', 'द्वन्द्व'),
+      tone: 'conflict',
+      badgeClass: 'badge-conflict',
+      bgClass: 'shubh-bg-conflict',
+      description: bText('Favorable and unfavorable overlap; caution advised', 'शुभ र अशुभको मिश्रण, सतर्कता आवश्यक')
+    },
+    AVOID: {
+      id: 'AVOID',
+      label: bText('Avoid', 'त्याज्य'),
+      shortLabel: bText('Avoid', 'त्याज्य'),
+      tone: 'avoid',
+      badgeClass: 'badge-avoid',
+      bgClass: 'shubh-bg-avoid',
+      description: bText('Unfavorable timing; avoid important ventures', 'अशुभ वा वर्जित समय, नयाँ कार्य नगर्नुहोला')
+    },
+    NEUTRAL: {
+      id: 'NEUTRAL',
+      label: bText('Neutral', 'सामान्य'),
+      shortLabel: bText('Neutral', 'सामान्य'),
+      tone: 'neutral',
+      badgeClass: 'badge-neutral',
+      bgClass: 'shubh-bg-neutral',
+      description: bText('Neither identifies a significant period', 'न शुभ न अशुभ, सामान्य कार्य')
+    }
+  };
+
   // ---------------------------------------------------------------------------
   // DST-Safe IANA TimeZone Utilities (via cached Intl.DateTimeFormat)
   // ---------------------------------------------------------------------------
@@ -927,8 +975,8 @@
       const startDeg = idx0 * 12.0;
       const endDeg = normalizeDeg((idx0 + 1) * 12.0);
       const fn = (t) => this.elongationDeg(t);
-      const startMs = this.findCrossingTime(epochMillis, startDeg, -1, 36.0, 20.0, fn);
-      const endMs = this.findCrossingTime(epochMillis, endDeg, +1, 36.0, 20.0, fn);
+      const startMs = this.findCrossingTime(epochMillis, startDeg, -1, 36.0, 12.0, fn);
+      const endMs = this.findCrossingTime(epochMillis, endDeg, +1, 36.0, 12.0, fn);
       return {
         index: idx0 + 1,
         name: PanchangaNames.tithiFullName(idx0 + 1),
@@ -944,8 +992,8 @@
       const startDeg = idx0 * span;
       const endDeg = normalizeDeg((idx0 + 1) * span);
       const fn = (t) => this.moonSiderealLongitude(t);
-      const startMs = this.findCrossingTime(epochMillis, startDeg, -1, 36.0, 20.0, fn);
-      const endMs = this.findCrossingTime(epochMillis, endDeg, +1, 36.0, 20.0, fn);
+      const startMs = this.findCrossingTime(epochMillis, startDeg, -1, 36.0, 12.0, fn);
+      const endMs = this.findCrossingTime(epochMillis, endDeg, +1, 36.0, 12.0, fn);
       return {
         index: idx0 + 1,
         name: PanchangaNames.nakshatras[idx0],
@@ -961,8 +1009,8 @@
       const idx0 = floorMod(Math.floor(angle / span), 27);
       const startDeg = idx0 * span;
       const endDeg = normalizeDeg((idx0 + 1) * span);
-      const startMs = this.findCrossingTime(epochMillis, startDeg, -1, 36.0, 20.0, yogaAngle);
-      const endMs = this.findCrossingTime(epochMillis, endDeg, +1, 36.0, 20.0, yogaAngle);
+      const startMs = this.findCrossingTime(epochMillis, startDeg, -1, 36.0, 12.0, yogaAngle);
+      const endMs = this.findCrossingTime(epochMillis, endDeg, +1, 36.0, 12.0, yogaAngle);
       return {
         index: idx0 + 1,
         name: PanchangaNames.yogas[idx0],
@@ -1279,6 +1327,261 @@
         if (rA !== rB) return rA - rB;
         return a.startEpochMillis - b.startEpochMillis;
       })[0];
+    },
+
+    computeCombinedShubhAshubhGuide(
+      sunriseMillis,
+      sunsetMillis,
+      nextSunriseMillis,
+      dayOfWeekZeroSun,
+      dayChoghadiyas,
+      nightChoghadiyas,
+      karanaAtSunrise,
+      nextKarana
+    ) {
+      const dow = floorMod(dayOfWeekZeroSun, 7);
+      const dinamana = Math.max(15, sunsetMillis - sunriseMillis);
+      const ratrimana = Math.max(15, nextSunriseMillis - sunsetMillis);
+
+      // 1. Construct Daytime Muhurtas
+      const abhijitIsAusp = dow !== 3; // Wednesday midday faces dosha
+      const abhijit = {
+        id: 'abhijit',
+        title: bText('Abhijit Muhurta', 'अभिजित् मुहूर्त'),
+        startEpochMillis: sunriseMillis + Math.round((7.0 * dinamana) / 15.0),
+        endEpochMillis: sunriseMillis + Math.round((8.0 * dinamana) / 15.0),
+        isAuspicious: abhijitIsAusp
+      };
+      const vijaya = {
+        id: 'vijaya',
+        title: bText('Vijaya Muhurta', 'विजय मुहूर्त'),
+        startEpochMillis: sunriseMillis + Math.round((10.0 * dinamana) / 15.0),
+        endEpochMillis: sunriseMillis + Math.round((11.0 * dinamana) / 15.0),
+        isAuspicious: true
+      };
+
+      const rahuSlot = [7, 1, 6, 4, 5, 3, 2][dow];
+      const yamaSlot = [4, 3, 2, 1, 0, 6, 5][dow];
+      const gulikaSlot = [6, 5, 4, 3, 2, 1, 0][dow];
+      const eighthStart = (s) => sunriseMillis + Math.round((s * dinamana) / 8.0);
+      const eighthEnd = (s) => s === 7 ? sunsetMillis : sunriseMillis + Math.round(((s + 1) * dinamana) / 8.0);
+
+      const rahu = {
+        id: 'rahu',
+        title: bText('Rahu Kaal', 'राहु काल'),
+        startEpochMillis: eighthStart(rahuSlot),
+        endEpochMillis: eighthEnd(rahuSlot),
+        isAuspicious: false
+      };
+      const yama = {
+        id: 'yamaganda',
+        title: bText('Yamaganda', 'यमगण्ड'),
+        startEpochMillis: eighthStart(yamaSlot),
+        endEpochMillis: eighthEnd(yamaSlot),
+        isAuspicious: false
+      };
+      const gulika = {
+        id: 'gulika',
+        title: bText('Gulika Kaal', 'गुलिक काल'),
+        startEpochMillis: eighthStart(gulikaSlot),
+        endEpochMillis: eighthEnd(gulikaSlot),
+        isAuspicious: false
+      };
+
+      // Dur Muhurta slots (15-fold division of daytime)
+      const durSlotsByDow = [
+        [13],
+        [7, 11],
+        [3, 10],
+        [7],
+        [5, 6],
+        [3, 8],
+        [0, 1]
+      ];
+      const durMuhurtas = durSlotsByDow[dow].map((s, idx) => ({
+        id: `dur_${idx}`,
+        title: bText('Dur Muhurta', 'दुर्मुहूर्त'),
+        startEpochMillis: sunriseMillis + Math.round((s * dinamana) / 15.0),
+        endEpochMillis: sunriseMillis + Math.round(((s + 1) * dinamana) / 15.0),
+        isAuspicious: false
+      }));
+
+      const bhadraKaranas = [karanaAtSunrise, nextKarana]
+        .filter(k => k && k.name && k.name.english.startsWith('Vishti'))
+        .map((k, idx) => ({
+          id: `bhadra_${idx}`,
+          title: bText('Bhadra (Vishti)', 'विष्टि (भद्रा)'),
+          startEpochMillis: k.startEpochMillis,
+          endEpochMillis: k.endEpochMillis,
+          isAuspicious: false
+        }));
+
+      const dayMuhurtas = [abhijit, vijaya, rahu, yama, gulika, ...durMuhurtas, ...bhadraKaranas];
+
+      // 2. Construct Nighttime Muhurtas
+      const pradosha = {
+        id: 'pradosha',
+        title: bText('Pradosha Kaal', 'प्रदोष काल'),
+        startEpochMillis: sunsetMillis,
+        endEpochMillis: sunsetMillis + 144 * 60000,
+        isAuspicious: true
+      };
+      const nishitha = {
+        id: 'nishitha',
+        title: bText('Nishitha Kaal', 'निशीथ काल'),
+        startEpochMillis: sunsetMillis + Math.round((7.0 * ratrimana) / 15.0),
+        endEpochMillis: sunsetMillis + Math.round((8.0 * ratrimana) / 15.0),
+        isAuspicious: true
+      };
+      const brahmaNext = {
+        id: 'brahma_next',
+        title: bText('Brahma Muhurta', 'ब्रह्म मुहूर्त'),
+        startEpochMillis: nextSunriseMillis - 96 * 60000,
+        endEpochMillis: nextSunriseMillis - 48 * 60000,
+        isAuspicious: true
+      };
+      const amritBelaNext = {
+        id: 'amrit_bela',
+        title: bText('Amrit Bela (Pratah)', 'अमृत बेला (प्रातः)'),
+        startEpochMillis: nextSunriseMillis - 48 * 60000,
+        endEpochMillis: nextSunriseMillis,
+        isAuspicious: true
+      };
+
+      const nightMuhurtas = [pradosha, nishitha, brahmaNext, amritBelaNext, ...bhadraKaranas];
+
+      // Helper to generate split intervals for a period
+      const buildPeriodIntervals = (periodStart, periodEnd, choghadiyas, muhurtas, isDaytime) => {
+        const boundsSet = new Set([periodStart, periodEnd]);
+        choghadiyas.forEach(c => {
+          boundsSet.add(Math.max(periodStart, Math.min(periodEnd, c.startEpochMillis)));
+          boundsSet.add(Math.max(periodStart, Math.min(periodEnd, c.endEpochMillis)));
+        });
+        muhurtas.forEach(m => {
+          boundsSet.add(Math.max(periodStart, Math.min(periodEnd, m.startEpochMillis)));
+          boundsSet.add(Math.max(periodStart, Math.min(periodEnd, m.endEpochMillis)));
+        });
+
+        const sorted = Array.from(boundsSet).sort((a, b) => a - b);
+        const cleanBounds = [];
+        for (let i = 0; i < sorted.length; i++) {
+          const pt = sorted[i];
+          if (cleanBounds.length === 0 || (pt - cleanBounds[cleanBounds.length - 1]) >= 45000) {
+            cleanBounds.push(pt);
+          }
+        }
+
+        const rawList = [];
+        for (let i = 0; i < cleanBounds.length - 1; i++) {
+          const tA = cleanBounds[i];
+          const tB = cleanBounds[i + 1];
+          if (tB - tA < 60000) continue; // Skip sub-minute slivers
+          const mid = Math.floor((tA + tB) / 2);
+
+          const chog = choghadiyas.find(c => mid >= c.startEpochMillis && mid < c.endEpochMillis) || choghadiyas[0];
+          const chogFav = chog.type.isAuspicious;
+
+          const activeMuh = muhurtas.filter(m => mid >= m.startEpochMillis && mid < m.endEpochMillis);
+          const favMuh = activeMuh.filter(m => m.isAuspicious);
+          const unfavMuh = activeMuh.filter(m => !m.isAuspicious);
+          const muhFav = favMuh.length > 0;
+          const muhUnfav = unfavMuh.length > 0;
+
+          // 5-Category Drik Ganita Combined Assessment
+          let category;
+          if (chogFav && muhFav && !muhUnfav) {
+            category = ShubhAshubhCategory.EXCELLENT;
+          } else if (chogFav && !muhFav && !muhUnfav) {
+            category = ShubhAshubhCategory.GOOD;
+          } else if ((!chogFav && chog.type.id === 'NEUTRAL') && muhFav && !muhUnfav) {
+            category = ShubhAshubhCategory.GOOD;
+          } else if ((chogFav && muhUnfav) || (!chogFav && muhFav)) {
+            category = ShubhAshubhCategory.CONFLICTING;
+          } else if (!chogFav && (muhUnfav || !muhFav)) {
+            category = ShubhAshubhCategory.AVOID;
+          } else {
+            category = ShubhAshubhCategory.NEUTRAL;
+          }
+
+          // Distinct Muhurta label
+          const seenTitles = new Set();
+          const distinctMuh = [];
+          for (let mIdx = 0; mIdx < activeMuh.length; mIdx++) {
+            const mObj = activeMuh[mIdx];
+            if (!seenTitles.has(mObj.title.english)) {
+              seenTitles.add(mObj.title.english);
+              distinctMuh.push(mObj);
+            }
+          }
+
+          const muhLabel = distinctMuh.length > 0
+            ? bText(
+                distinctMuh.map(m => m.title.english).join(', '),
+                distinctMuh.map(m => m.title.nepali).join(', ')
+              )
+            : bText('—', '—');
+
+          rawList.push({
+            startEpochMillis: tA,
+            endEpochMillis: tB,
+            durationMillis: tB - tA,
+            choghadiya: chog,
+            activeMuhurtas: distinctMuh,
+            muhurtaLabel: muhLabel,
+            category,
+            isDaytime
+          });
+        }
+
+        // Merge consecutive identical intervals
+        if (rawList.length <= 1) return rawList;
+        const merged = [rawList[0]];
+        for (let i = 1; i < rawList.length; i++) {
+          const prev = merged[merged.length - 1];
+          const curr = rawList[i];
+          if (
+            prev.choghadiya.type.id === curr.choghadiya.type.id &&
+            prev.muhurtaLabel.english === curr.muhurtaLabel.english &&
+            prev.category.id === curr.category.id &&
+            prev.isDaytime === curr.isDaytime
+          ) {
+            prev.endEpochMillis = curr.endEpochMillis;
+            prev.durationMillis = prev.endEpochMillis - prev.startEpochMillis;
+          } else {
+            merged.push(curr);
+          }
+        }
+        return merged;
+      };
+
+      const dayIntervals = buildPeriodIntervals(sunriseMillis, sunsetMillis, dayChoghadiyas, dayMuhurtas, true);
+      const nightIntervals = buildPeriodIntervals(sunsetMillis, nextSunriseMillis, nightChoghadiyas, nightMuhurtas, false);
+      const allIntervals = [...dayIntervals, ...nightIntervals];
+
+      const counts = {
+        excellent: allIntervals.filter(i => i.category.id === 'EXCELLENT').length,
+        good: allIntervals.filter(i => i.category.id === 'GOOD').length,
+        conflicting: allIntervals.filter(i => i.category.id === 'CONFLICTING').length,
+        avoid: allIntervals.filter(i => i.category.id === 'AVOID').length,
+        neutral: allIntervals.filter(i => i.category.id === 'NEUTRAL').length,
+        dayExcellent: dayIntervals.filter(i => i.category.id === 'EXCELLENT').length,
+        dayGood: dayIntervals.filter(i => i.category.id === 'GOOD').length,
+        dayConflicting: dayIntervals.filter(i => i.category.id === 'CONFLICTING').length,
+        dayAvoid: dayIntervals.filter(i => i.category.id === 'AVOID').length,
+        dayNeutral: dayIntervals.filter(i => i.category.id === 'NEUTRAL').length,
+        nightExcellent: nightIntervals.filter(i => i.category.id === 'EXCELLENT').length,
+        nightGood: nightIntervals.filter(i => i.category.id === 'GOOD').length,
+        nightConflicting: nightIntervals.filter(i => i.category.id === 'CONFLICTING').length,
+        nightAvoid: nightIntervals.filter(i => i.category.id === 'AVOID').length,
+        nightNeutral: nightIntervals.filter(i => i.category.id === 'NEUTRAL').length
+      };
+
+      return {
+        dayIntervals,
+        nightIntervals,
+        allIntervals,
+        counts
+      };
     }
   };
 
@@ -1369,13 +1672,20 @@
 
       daysInMonth(bsYear, bsMonth) {
         ensureInit();
-        if (bsYear < MIN_BS_YEAR || bsYear > MAX_BS_YEAR) throw new Error(`BS year ${bsYear} out of 2000..2100`);
-        if (bsMonth < 1 || bsMonth > 12) throw new Error(`BS month ${bsMonth} out of 1..12`);
+        if (typeof bsYear !== 'number' || !Number.isInteger(bsYear) || bsYear < MIN_BS_YEAR || bsYear > MAX_BS_YEAR) {
+          throw new Error(`BS year ${bsYear} out of 2000..2100`);
+        }
+        if (typeof bsMonth !== 'number' || !Number.isInteger(bsMonth) || bsMonth < 1 || bsMonth > 12) {
+          throw new Error(`BS month ${bsMonth} out of 1..12`);
+        }
         return _yearMonthDays[bsYear - MIN_BS_YEAR][bsMonth - 1];
       },
 
       daysInYear(bsYear) {
         ensureInit();
+        if (typeof bsYear !== 'number' || !Number.isInteger(bsYear) || bsYear < MIN_BS_YEAR || bsYear > MAX_BS_YEAR) {
+          throw new Error(`BS year ${bsYear} out of 2000..2100`);
+        }
         const arr = _yearMonthDays[bsYear - MIN_BS_YEAR];
         let s = 0;
         for (let i = 0; i < 12; i++) s += arr[i];
@@ -1384,8 +1694,9 @@
 
       isValidBsDate(bs) {
         if (!bs) return false;
-        if (bs.year < MIN_BS_YEAR || bs.year > MAX_BS_YEAR) return false;
-        if (bs.month < 1 || bs.month > 12) return false;
+        if (typeof bs.year !== 'number' || !Number.isInteger(bs.year) || bs.year < MIN_BS_YEAR || bs.year > MAX_BS_YEAR) return false;
+        if (typeof bs.month !== 'number' || !Number.isInteger(bs.month) || bs.month < 1 || bs.month > 12) return false;
+        if (typeof bs.day !== 'number' || !Number.isInteger(bs.day)) return false;
         return bs.day >= 1 && bs.day <= this.daysInMonth(bs.year, bs.month);
       },
 
@@ -2263,6 +2574,26 @@
       };
     }
 
+    getDailyShubhAshubhGuide(bsDate, city) {
+      const sait = this.getDailySubhaSait(bsDate, city);
+      const snap = sait.snapshot;
+      const report = DrikGanitaEngine.computeCombinedShubhAshubhGuide(
+        snap.sunriseEpochMillis,
+        snap.sunsetEpochMillis,
+        sait.nextSunriseEpochMillis,
+        snap.dayOfWeekZeroSun,
+        sait.dayChoghadiyas,
+        sait.nightChoghadiyas,
+        snap.karanaAtSunrise,
+        snap.nextKarana
+      );
+      return {
+        ...report,
+        snapshot: snap,
+        city
+      };
+    }
+
     getMonthGrid(bsYear, bsMonth, city, todayBs) {
       const daysCount = VikramSamvatCalendar.daysInMonth(bsYear, bsMonth);
       const cells = [];
@@ -2421,6 +2752,7 @@
     Paksha,
     ObservanceCategory,
     ChoghadiyaType,
+    ShubhAshubhCategory,
     DrikGanitaEngine,
     VikramSamvatCalendar,
     NepalFestivalResolver,

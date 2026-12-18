@@ -503,6 +503,10 @@
           isFromCache: false
         };
         this.failedAttempts.delete(key);
+        if (this.memoryCache.size > 50) {
+          const firstKey = this.memoryCache.keys().next().value;
+          if (firstKey) this.memoryCache.delete(firstKey);
+        }
         this.memoryCache.set(key, info);
         if (typeof localStorage !== 'undefined') {
           try {
@@ -518,6 +522,10 @@
         }
         return info;
       } catch (_e) {
+        if (this.failedAttempts.size > 50) {
+          const firstKey = this.failedAttempts.keys().next().value;
+          if (firstKey) this.failedAttempts.delete(firstKey);
+        }
         this.failedAttempts.set(key, nowMillis);
         return cached;
       }
